@@ -7,6 +7,7 @@
 - **Deny by default**: Key Vault, Storage, the mgmt NSG and Azure Firewall allow only what is listed
 - **Protected critical resources**: `prevent_destroy` on resource groups and Key Vault, plus `CanNotDelete` locks
 - **RBAC-only Key Vault**: legacy access policies disabled
+- **Keys over passwords**: the jump VM accepts SSH keys only
 
 ## Module dependency graph
 

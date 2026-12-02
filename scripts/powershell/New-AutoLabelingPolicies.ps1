@@ -8,13 +8,15 @@ param(
     [string]$AdminUPN
 )
 
+$ErrorActionPreference = 'Stop'
+
 Connect-IPPSSession -UserPrincipalName $AdminUPN
 
 # Policy 1 — Auto-label Confidential when Credit Card detected
 New-AutoSensitivityLabelPolicy `
     -Name "ASF-AutoLabel-Confidential" `
     -Comment "Auto-apply Confidential label when credit card numbers detected" `
-    -ApplySensitivityLabel "Confidential" `
+    -ApplySensitivityLabel "ASF-Confidential" `
     -SharePointLocation All `
     -OneDriveLocation All `
     -ExchangeLocation All `
@@ -32,7 +34,7 @@ New-AutoSensitivityLabelRule `
 New-AutoSensitivityLabelPolicy `
     -Name "ASF-AutoLabel-HighlyConfidential" `
     -Comment "Auto-apply Highly Confidential label when a credit card or Israeli ID is detected" `
-    -ApplySensitivityLabel "Highly Confidential" `
+    -ApplySensitivityLabel "ASF-HighlyConfidential" `
     -SharePointLocation All `
     -OneDriveLocation All `
     -Mode TestWithoutNotifications

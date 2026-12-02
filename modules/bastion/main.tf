@@ -39,11 +39,22 @@ resource "azurerm_linux_virtual_machine" "demo" {
   resource_group_name             = var.resource_group_name
   size                            = "Standard_D2s_v5"
   admin_username                  = "azureuser"
-  admin_password                  = var.admin_password
-  disable_password_authentication = false
+  disable_password_authentication = true
   tags                            = var.common_tags
 
   network_interface_ids = [azurerm_network_interface.vm.id]
+
+  admin_ssh_key {
+    username   = "azureuser"
+    public_key = var.admin_ssh_public_key
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.admin_ssh_public_key != null
+      error_message = "Set vm_ssh_public_key when deploy_bastion is true."
+    }
+  }
 
   os_disk {
     caching              = "ReadWrite"

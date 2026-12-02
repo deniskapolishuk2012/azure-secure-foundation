@@ -14,9 +14,8 @@ variable "mgmt_subnet_id" {
   type = string
 }
 
-variable "admin_password" {
-  type      = string
-  sensitive = true
+variable "admin_ssh_public_key" {
+  type = string
 }
 
 variable "common_tags" {
