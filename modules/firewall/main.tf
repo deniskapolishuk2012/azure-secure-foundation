@@ -53,19 +53,9 @@ resource "azurerm_firewall_policy_rule_collection_group" "demo" {
     }
   }
 
-  network_rule_collection {
-    name     = "deny-all-outbound"
-    priority = 200
-    action   = "Deny"
-
-    rule {
-      name                  = "deny-all"
-      protocols             = ["Any"]
-      source_addresses      = ["10.0.1.0/24"]
-      destination_addresses = ["*"]
-      destination_ports     = ["*"]
-    }
-  }
+  # No explicit deny-all rule: Azure Firewall denies unmatched traffic by default.
+  # A network Deny rule would be evaluated before the application rules above
+  # (regardless of priority) and would block the allowed FQDNs too.
 }
 
 # Route all traffic from mgmt subnet through the firewall

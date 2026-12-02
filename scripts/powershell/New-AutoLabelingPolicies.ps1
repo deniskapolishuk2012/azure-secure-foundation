@@ -1,6 +1,6 @@
 # Auto-labeling Policies — automatically apply sensitivity labels based on SIT matches
 # Requires: ExchangeOnlineManagement module
-# Run after: New-SensitivityLabels.ps1 and New-CustomSITs.ps1
+# Run after: New-SensitivityLabels.ps1
 
 [CmdletBinding()]
 param(
@@ -28,10 +28,10 @@ New-AutoSensitivityLabelRule `
         @{ Name = "Credit Card Number"; minCount = "1" }
     )
 
-# Policy 2 — Auto-label Highly Confidential when multiple SITs detected
+# Policy 2 — Auto-label Highly Confidential when a credit card or Israeli ID is detected
 New-AutoSensitivityLabelPolicy `
     -Name "ASF-AutoLabel-HighlyConfidential" `
-    -Comment "Auto-apply Highly Confidential label when multiple sensitive types detected" `
+    -Comment "Auto-apply Highly Confidential label when a credit card or Israeli ID is detected" `
     -ApplySensitivityLabel "Highly Confidential" `
     -SharePointLocation All `
     -OneDriveLocation All `
@@ -43,7 +43,7 @@ New-AutoSensitivityLabelRule `
     -Workload SharePoint, OneDriveForBusiness, Exchange `
     -ContentContainsSensitiveInformation @(
         @{ Name = "Credit Card Number"; minCount = "1" }
-        @{ Name = "ASF - Israel ID Number"; minCount = "1" }
+        @{ Name = "Israel National ID"; minCount = "1" }
     )
 
 Write-Host "Auto-labeling policies created:" -ForegroundColor Green

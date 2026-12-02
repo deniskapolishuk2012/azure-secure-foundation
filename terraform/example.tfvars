@@ -6,3 +6,7 @@ location        = "israelcentral"
 environment     = "lab"
 project         = "azure-secure-foundation"
 owner           = "Denis"
+
+# On-demand resources (billed hourly)
+deploy_bastion  = false
+deploy_firewall = false
