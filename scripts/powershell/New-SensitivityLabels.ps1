@@ -8,6 +8,8 @@ param(
     [string]$AdminUPN
 )
 
+$ErrorActionPreference = 'Stop'
+
 Connect-IPPSSession -UserPrincipalName $AdminUPN
 
 # Public — no restrictions

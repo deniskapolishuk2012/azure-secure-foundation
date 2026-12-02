@@ -6,6 +6,10 @@ output "rg_networking_name" {
   value = azurerm_resource_group.networking.name
 }
 
+output "rg_networking_id" {
+  value = azurerm_resource_group.networking.id
+}
+
 output "rg_storage_name" {
   value = azurerm_resource_group.storage.name
 }

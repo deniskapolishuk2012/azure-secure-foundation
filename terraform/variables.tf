@@ -3,12 +3,6 @@ variable "subscription_id" {
   type        = string
 }
 
-variable "tenant_id" {
-  description = "Azure AD Tenant ID"
-  type        = string
-  default     = ""
-}
-
 variable "location" {
   description = "Primary Azure region"
   type        = string
@@ -44,9 +38,20 @@ variable "excluded_user_id" {
   default     = ""
 }
 
-variable "vm_admin_password" {
-  description = "Admin password for the demo VM (used with Bastion module)"
+variable "vm_ssh_public_key" {
+  description = "SSH public key (RSA) for the demo VM, required with deploy_bastion"
   type        = string
-  sensitive   = true
   default     = null
+}
+
+variable "deploy_bastion" {
+  description = "Deploy Azure Bastion and the demo VM (billed hourly)"
+  type        = bool
+  default     = false
+}
+
+variable "deploy_firewall" {
+  description = "Deploy Azure Firewall and route the mgmt subnet through it (billed hourly)"
+  type        = bool
+  default     = false
 }
