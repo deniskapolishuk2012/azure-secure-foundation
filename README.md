@@ -129,6 +129,7 @@ Design decisions and trade-offs are described in [ARCHITECTURE.md](ARCHITECTURE.
 ### Data Protection & Compliance
 - **Sensitivity Labels:** Public, Internal, Confidential, Highly Confidential
 - **DLP Policies:**
+  - Deployed in simulation by default, enforced with `-Mode Enable`
   - Block access to content containing credit card numbers (SharePoint, OneDrive, Exchange)
   - Block external access to SharePoint and OneDrive files containing an Israel National ID (built-in, checksum-validated type)
 - **Auto-Labeling:** 2 policies in simulation mode (`TestWithoutNotifications`)
@@ -189,7 +190,7 @@ terraform apply
 ### On-demand resources (deploy → demo → remove)
 
 ```bash
-export TF_VAR_vm_admin_password='<strong password>'
+export TF_VAR_vm_ssh_public_key="$(cat ~/.ssh/id_rsa.pub)"
 
 # deploy
 terraform apply -var="deploy_bastion=true" -var="deploy_firewall=true"
@@ -226,20 +227,31 @@ Run from `scripts/powershell` in an external PowerShell 7 window (WAM authentica
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `subscription_id` | Azure Subscription ID | required |
-| `tenant_id` | Entra tenant ID | `""` |
 | `location` | Primary Azure region | `israelcentral` |
 | `monitoring_location` | Region for Log Analytics + Sentinel | `westeurope` |
 | `environment` / `project` / `owner` | Tag values | see [variables.tf](terraform/variables.tf) |
 | `excluded_user_id` | Object ID excluded from Conditional Access (break-glass) | `""` |
 | `deploy_bastion` | Deploy Bastion + jump VM | `false` |
 | `deploy_firewall` | Deploy Azure Firewall + UDR | `false` |
-| `vm_admin_password` | Jump VM password, needed with `deploy_bastion` | `null` |
+| `vm_ssh_public_key` | Jump VM SSH public key (RSA), needed with `deploy_bastion` | `null` |
 
 ---
 
 ## CI
 
-[GitHub Actions](.github/workflows/terraform-validate.yml) runs on pushes and pull requests to `main`: `terraform fmt -check`, `terraform validate` and a PowerShell syntax check. It does not authenticate to Azure and does not run `plan`.
+[GitHub Actions](.github/workflows/terraform-validate.yml) runs on pushes and pull requests to `main`: `terraform fmt -check`, `terraform validate` and a PowerShell syntax check, a Gitleaks secret scan and a Checkov IaC scan (report-only). Dependabot proposes provider and action updates. CI does not authenticate to Azure and does not run `plan`.
+
+---
+
+## Scope and Next Steps
+
+This is a single-subscription, single-operator lab. For production I would:
+
+1. Move state to an `azurerm` backend with a dedicated storage account
+2. Deploy from the pipeline with OIDC federation and an approval gate, with `plan` on pull requests
+3. Assign the policies as an initiative at management group level
+4. Triage the Checkov findings and make the scan blocking
+5. Run the compliance scripts with certificate-based app-only authentication
 
 ---
 

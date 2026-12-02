@@ -12,6 +12,8 @@ param(
     [string]$AdminUPN
 )
 
+$ErrorActionPreference = 'Stop'
+
 Connect-IPPSSession -UserPrincipalName $AdminUPN
 
 $rulePackageXml = @"
@@ -61,7 +63,7 @@ try {
     New-DlpSensitiveInformationTypeRulePackage -FileData $rulePackageBytes
     Write-Host "Custom SITs created successfully" -ForegroundColor Green
 } catch {
-    Write-Host "Error: $_" -ForegroundColor Red
+    Write-Error "Custom SIT creation failed: $_"
 }
 
 Write-Host "`nCustom SITs in tenant:" -ForegroundColor Cyan

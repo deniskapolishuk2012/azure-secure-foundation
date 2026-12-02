@@ -11,6 +11,8 @@ param(
     [string]$CustodianUPN
 )
 
+$ErrorActionPreference = 'Stop'
+
 Connect-IPPSSession -UserPrincipalName $AdminUPN
 
 if (-not $CustodianUPN) { $CustodianUPN = $AdminUPN }

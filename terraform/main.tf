@@ -29,7 +29,6 @@ module "key_vault" {
 
   location            = var.location
   resource_group_name = module.governance.rg_security_name
-  tenant_id           = var.tenant_id
   common_tags         = local.common_tags
 
   depends_on = [module.governance]
@@ -124,12 +123,12 @@ module "bastion" {
   source = "../modules/bastion"
   count  = var.deploy_bastion ? 1 : 0
 
-  location            = var.location
-  resource_group_name = module.governance.rg_networking_name
-  bastion_subnet_id   = module.networking.bastion_subnet_id
-  mgmt_subnet_id      = module.networking.mgmt_subnet_id
-  admin_password      = var.vm_admin_password
-  common_tags         = local.common_tags
+  location             = var.location
+  resource_group_name  = module.governance.rg_networking_name
+  bastion_subnet_id    = module.networking.bastion_subnet_id
+  mgmt_subnet_id       = module.networking.mgmt_subnet_id
+  admin_ssh_public_key = var.vm_ssh_public_key
+  common_tags          = local.common_tags
 
   depends_on = [module.networking]
 }

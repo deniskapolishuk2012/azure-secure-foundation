@@ -11,9 +11,10 @@ resource "azurerm_sentinel_alert_rule_scheduled" "keyvault_suspicious_access" {
 
   query = <<-EOT
     AzureDiagnostics
-    | where ResourceType == "VAULTS"
-    | where ResultType == "Unauthorized" or ResultType == "Forbidden"
-    | summarize Count = count() by CallerIPAddress, bin(TimeGenerated, 1h)
+    | where ResourceProvider == "MICROSOFT.KEYVAULT"
+    // 401 is skipped: Key Vault clients receive it during the normal auth challenge
+    | where column_ifexists("httpStatusCode_d", real(null)) == 403
+    | summarize Count = count() by CallerIPAddress, Resource, bin(TimeGenerated, 1h)
     | where Count > 2
   EOT
 
@@ -24,6 +25,14 @@ resource "azurerm_sentinel_alert_rule_scheduled" "keyvault_suspicious_access" {
   trigger_threshold = 0
 
   tactics = ["CredentialAccess"]
+
+  entity_mapping {
+    entity_type = "IP"
+    field_mapping {
+      identifier  = "Address"
+      column_name = "CallerIPAddress"
+    }
+  }
 }
 
 resource "azurerm_sentinel_alert_rule_scheduled" "failed_signins" {
@@ -35,7 +44,8 @@ resource "azurerm_sentinel_alert_rule_scheduled" "failed_signins" {
 
   query = <<-EOT
     SigninLogs
-    | where ResultType != "0"
+    // 50126: invalid username or password, 50053: account locked
+    | where ResultType in ("50126", "50053")
     | summarize FailureCount = count() by UserPrincipalName, IPAddress, bin(TimeGenerated, 1h)
     | where FailureCount > 5
   EOT
@@ -47,4 +57,20 @@ resource "azurerm_sentinel_alert_rule_scheduled" "failed_signins" {
   trigger_threshold = 0
 
   tactics = ["CredentialAccess"]
+
+  entity_mapping {
+    entity_type = "Account"
+    field_mapping {
+      identifier  = "FullName"
+      column_name = "UserPrincipalName"
+    }
+  }
+
+  entity_mapping {
+    entity_type = "IP"
+    field_mapping {
+      identifier  = "Address"
+      column_name = "IPAddress"
+    }
+  }
 }

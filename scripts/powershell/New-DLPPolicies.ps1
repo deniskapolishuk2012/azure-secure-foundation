@@ -5,8 +5,14 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [string]$AdminUPN
+    [string]$AdminUPN,
+
+    # Start in simulation and review the matches before enforcing with -Mode Enable
+    [ValidateSet('TestWithoutNotifications', 'TestWithNotifications', 'Enable')]
+    [string]$Mode = 'TestWithNotifications'
 )
+
+$ErrorActionPreference = 'Stop'
 
 Connect-IPPSSession -UserPrincipalName $AdminUPN
 
@@ -17,7 +23,7 @@ New-DlpCompliancePolicy `
     -SharePointLocation All `
     -OneDriveLocation All `
     -ExchangeLocation All `
-    -Mode Enable
+    -Mode $Mode
 
 New-DlpComplianceRule `
     -Name "ASF-Block-Credit-Card-Rule" `
@@ -36,7 +42,7 @@ New-DlpCompliancePolicy `
     -Comment "Block external sharing of files with Israeli national IDs - SC-401" `
     -SharePointLocation All `
     -OneDriveLocation All `
-    -Mode Enable
+    -Mode $Mode
 
 New-DlpComplianceRule `
     -Name "ASF-Block-IsraelID-External-Rule" `
