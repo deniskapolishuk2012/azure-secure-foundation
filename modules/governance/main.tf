@@ -35,13 +35,6 @@ resource "azurerm_management_lock" "security" {
   notes      = "Managed by Terraform"
 }
 
-resource "azurerm_management_lock" "networking" {
-  name       = "lock-rg-networking"
-  scope      = azurerm_resource_group.networking.id
-  lock_level = "CanNotDelete"
-  notes      = "Managed by Terraform"
-}
-
 resource "azurerm_management_lock" "storage" {
   name       = "lock-rg-storage"
   scope      = azurerm_resource_group.storage.id

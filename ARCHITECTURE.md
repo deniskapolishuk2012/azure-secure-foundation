@@ -2,53 +2,62 @@
 
 ## Design principles
 
-- **Preventative over reactive** — Azure Policy Deny effects stop insecure configs before they deploy
-- **Least privilege** — RBAC assignments scoped to minimum required permissions
-- **No public exposure** — no public IPs, no open NSG rules by default
-- **Immutable critical resources** — `prevent_destroy = true` + `CanNotDelete` management locks
-- **RBAC-only Key Vault** — legacy access policies disabled
+- **Preventative over reactive**: Azure Policy Deny effects stop insecure configurations before they deploy
+- **Least privilege**: custom RBAC roles and a narrowly scoped managed identity
+- **Deny by default**: Key Vault, Storage, the mgmt NSG and Azure Firewall allow only what is listed
+- **Protected critical resources**: `prevent_destroy` on resource groups and Key Vault, plus `CanNotDelete` locks
+- **RBAC-only Key Vault**: legacy access policies disabled
 
 ## Module dependency graph
 
 ```
-root
-├── modules/governance     (resource groups, locks, tags)
-├── modules/policy         (Azure Policy definitions + assignments)
-├── modules/networking     (hub VNet, subnets, NSGs)
-├── modules/key-vault      (Key Vault, RBAC roles)
-├── modules/rbac           (custom role definitions, assignments)
-└── modules/storage-secure (Storage accounts, secure transfer)
+terraform/ (root)
+├── governance            resource groups, locks
+├── policy                Azure Policy definitions + assignments
+├── rbac                  custom role definitions
+├── conditional-access    CA001, CA002
+├── networking            hub VNet, subnets, NSG                  ← governance
+├── key-vault             Key Vault                               ← governance
+├── storage-secure        Storage account                         ← governance
+├── purview               Purview account                         ← governance
+├── managed-identity      identity + role assignment              ← key-vault
+├── private-endpoint      private endpoints + DNS zones           ← networking, key-vault, storage-secure
+├── monitoring            Log Analytics + diagnostic settings     ← key-vault, storage-secure
+├── sentinel              onboarding + analytics rules            ← monitoring
+├── bastion  (optional)   Bastion + jump VM                       ← networking
+└── firewall (optional)   Firewall, policy, route table           ← networking
 ```
 
-## Backend
+## Networking
 
-- **Local** — development / CI validation (no Azure resources needed)
-- **Azure Storage** — production state (Storage Account + container in `rg-tfstate`)
+```
+vnet-hub-asf (10.0.0.0/16)
+├── subnet-mgmt          10.0.1.0/24   jump VM, private endpoints, NSG
+├── AzureBastionSubnet   10.0.2.0/26
+└── AzureFirewallSubnet  10.0.3.0/26
+```
+
+When the firewall is enabled, a route table sends `0.0.0.0/0` from `subnet-mgmt` through it. The policy contains a single application allow collection and relies on the implicit deny. An explicit network deny-all would be wrong here: Azure Firewall evaluates network rules before application rules regardless of priority ([rule processing](https://learn.microsoft.com/en-us/azure/firewall/rule-processing)).
+
+## On-demand resources and locks
+
+Bastion and Firewall are controlled by `deploy_bastion` and `deploy_firewall`. A `CanNotDelete` lock on a resource group is inherited by its resources, so the lock on `rg-networking-asf` is removed while either flag is on and recreated once both are off.
+
+## State backend
+
+State is **local** (`terraform/terraform.tfstate`, gitignored). This suits a single-operator lab. For team use, move it to an `azurerm` backend with a dedicated storage account.
 
 ## Policy definitions (modules/policy/definitions/)
 
-| File | Effect | What it prevents |
+| File | Effect | Target |
 |---|---|---|
-| `deny-public-ip.json` | Deny | Creating public IP addresses |
-| `deny-http.json` | Deny | HTTP (non-HTTPS) traffic |
-| `require-tags.json` | Deny | Resources without required tags |
-| `deny-old-tls.json` | Deny | TLS versions below 1.2 |
-| `audit-mfa.json` | Audit | Accounts without MFA (audit only) |
-| `deny-unencrypted-storage.json` | Deny | Storage without encryption |
+| `deny-public-ip.json` | Deny | Public IP addresses (networking RG exempt) |
+| `deny-http.json` | Deny | Web apps with `httpsOnly` disabled |
+| `require-tags.json` | Deny | Resources missing `environment`, `project` or `owner` |
+| `deny-old-tls.json` | Deny | Storage accounts and web apps allowing TLS below 1.2 |
+| `deny-unencrypted-storage.json` | Deny | Storage accounts allowing plain HTTP |
+| `audit-user-role-assignments.json` | Audit | Roles assigned directly to users instead of groups |
 
-## Networking (hub-spoke)
+## Related work
 
-```
-hub-vnet (10.0.0.0/16)
-└── subnet-mgmt (10.0.1.0/24)  — management traffic only
-
-spoke-vnet (10.1.0.0/16)       — future workloads
-```
-
-No peering wired by default — added when workloads require it.
-
-## Intune integration (conceptual)
-
-intune_lab handles **endpoint trust** (device compliance, Conditional Access).  
-This project handles **Azure cloud infrastructure security**.  
-They share the same tenant (`dpintune.onmicrosoft.com`) but have no code coupling.
+Endpoint trust (Intune device compliance) is handled in a separate lab that shares the tenant but has no code coupling with this project.

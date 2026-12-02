@@ -1,6 +1,10 @@
 # Sensitive Information Types (SIT) — custom patterns for ASF project
 # Requires: ExchangeOnlineManagement module
 # Run after: New-SensitivityLabels.ps1
+#
+# Authoring example for a keyword-gated regex SIT. It does not validate the ID
+# checksum, so the DLP and auto-labeling scripts use the built-in
+# "Israel National ID" type instead.
 
 [CmdletBinding()]
 param(

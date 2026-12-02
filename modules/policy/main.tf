@@ -6,7 +6,7 @@ locals {
       description  = "Prevents creation of public IP addresses to reduce attack surface"
       file         = "deny-public-ip.json"
       # Bastion and Firewall legitimately require public IPs — exempt networking RG
-      not_scopes   = ["/subscriptions/${var.subscription_id}/resourceGroups/rg-networking-asf"]
+      not_scopes = ["/subscriptions/${var.subscription_id}/resourceGroups/rg-networking-asf"]
     }
     deny_http = {
       name         = "deny-http"
@@ -29,11 +29,11 @@ locals {
       file         = "deny-old-tls.json"
       not_scopes   = []
     }
-    audit_mfa = {
-      name         = "audit-mfa"
-      display_name = "Audit user role assignments (MFA posture)"
-      description  = "Audits direct user role assignments to track MFA coverage"
-      file         = "audit-mfa.json"
+    audit_user_role_assignments = {
+      name         = "audit-user-role-assignments"
+      display_name = "Audit direct user role assignments"
+      description  = "Flags roles assigned directly to users instead of groups"
+      file         = "audit-user-role-assignments.json"
       not_scopes   = []
     }
     deny_unencrypted_storage = {

@@ -50,3 +50,15 @@ variable "vm_admin_password" {
   sensitive   = true
   default     = null
 }
+
+variable "deploy_bastion" {
+  description = "Deploy Azure Bastion and the demo VM (billed hourly)"
+  type        = bool
+  default     = false
+}
+
+variable "deploy_firewall" {
+  description = "Deploy Azure Firewall and route the mgmt subnet through it (billed hourly)"
+  type        = bool
+  default     = false
+}

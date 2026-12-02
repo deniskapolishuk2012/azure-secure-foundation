@@ -1,6 +1,27 @@
 # Azure Secure Foundation
 
-A production-grade Azure security baseline built with Terraform and PowerShell, covering identity, network, data protection, monitoring, and compliance. Designed as a reference architecture for AZ-500 / SC-300 / SC-401 security engineering.
+[![Terraform Validate](https://github.com/deniskapolishuk2012/azure-secure-foundation/actions/workflows/terraform-validate.yml/badge.svg)](https://github.com/deniskapolishuk2012/azure-secure-foundation/actions/workflows/terraform-validate.yml)
+![Terraform](https://img.shields.io/badge/Terraform-%3E%3D1.8-7B42BC?logo=terraform&logoColor=white)
+![PowerShell](https://img.shields.io/badge/PowerShell-7%2B-5391FE?logo=powershell&logoColor=white)
+
+A security baseline for Azure and Microsoft 365: identity, network, data protection, monitoring and compliance, built with Terraform and PowerShell.
+
+**Highlights**
+
+- 14 reusable Terraform modules with automated validation in GitHub Actions
+- Deny-by-default design: private endpoints, restrictive NSG, Azure Firewall, custom Azure Policy
+- Microsoft Sentinel analytics rules on top of centralized Log Analytics
+- Microsoft Purview compliance automated with PowerShell: labels, DLP, auto-labeling, eDiscovery, Insider Risk
+- Cost-aware: Bastion and Firewall are deployed only when needed
+
+## How it is implemented
+
+| Layer | Method | What it covers |
+|-------|--------|----------------|
+| Azure infrastructure | **Terraform** | Governance, Policy, networking, Key Vault, Storage, RBAC, Managed Identity, Private Endpoints, Purview account, monitoring, Sentinel rules, Bastion, Firewall |
+| Conditional Access | **Terraform** | CA001, CA002 (report-only) |
+| Microsoft Purview compliance | **PowerShell** | Sensitivity labels, custom SIT, DLP, auto-labeling, eDiscovery, Insider Risk |
+| Identity governance and the rest | **Microsoft portals** | CA003, PIM, Access Reviews, Identity Protection, Defender for Cloud, Defender for Cloud Apps, Sentinel data connectors |
 
 ## Architecture
 
@@ -9,28 +30,27 @@ graph TB
     subgraph sub["☁️ Azure Subscription"]
 
         subgraph controls["Subscription-level Controls"]
-            POL["🛡️ Azure Policy\n6 custom rules"]
+            POL["🛡️ Azure Policy\n6 custom definitions"]
             RBAC["👤 Custom RBAC\n2 roles"]
-            CA["🔐 Conditional Access\nMFA · Block Legacy · Session Control"]
-            DFC["🔍 Defender for Cloud\nSecure Score"]
+            CA["🔐 Conditional Access\nCA001 · CA002 report-only"]
+            DFC["🔍 Defender for Cloud\nSecure Score (portal)"]
         end
 
         subgraph m365["☁️ Microsoft 365 E5"]
             PUR["🏷️ Sensitivity Labels\nPublic · Internal · Confidential · Highly Confidential"]
-            DLP["🚫 DLP Policies\nCredit Cards · Highly Confidential"]
-            ALP["🤖 Auto-Labeling\nSharePoint · OneDrive · Exchange"]
+            DLP["🚫 DLP Policies\nCredit Cards · Israel National ID"]
+            ALP["🤖 Auto-Labeling\nSimulation mode"]
             IRM["⚠️ Insider Risk\nDeparting Users · Data Leaks"]
             EDC["🔎 eDiscovery\nCase · Legal Hold · Content Search"]
-            IDPROT["🛡️ Identity Protection\nSign-in Risk · User Risk"]
-            PIM["🔑 PIM\nJIT Role Activation"]
-            AR["📋 Access Reviews\nMonthly Self-Review"]
-            MCAS["☁️ Defender for Cloud Apps\nOffice 365 Connector"]
+            IDPROT["🛡️ Identity Protection\nSign-in Risk · User Risk (portal)"]
+            PIM["🔑 PIM + Access Reviews\n(portal)"]
+            MCAS["☁️ Defender for Cloud Apps\nSession Control (portal)"]
         end
 
         subgraph rg_net["📦 rg-networking-asf"]
-            VNET["🌐 Hub VNet\n4 subnets · NSG"]
+            VNET["🌐 Hub VNet\n3 subnets · NSG"]
             BAS["🖥️ Bastion ★\nSecure VM access"]
-            FW["🔥 Firewall ★\nPremium + UDR"]
+            FW["🔥 Firewall ★\nStandard + UDR"]
         end
 
         subgraph rg_sec["📦 rg-security-asf"]
@@ -38,14 +58,14 @@ graph TB
             MI["🤖 Managed Identity\nKey Vault Secrets User"]
             PURV["📊 Microsoft Purview\nData Governance"]
             LAW["📋 Log Analytics\nlaw-asf · westeurope"]
-            SEN["🛰️ Microsoft Sentinel\nSIEM · Analytics Rules"]
+            SEN["🛰️ Microsoft Sentinel\n2 Analytics Rules"]
         end
 
         subgraph rg_stor["📦 rg-storage-asf"]
             SA["💾 Storage Account\nTLS 1.2 · HTTPS only"]
         end
 
-        PE["🔒 Private Endpoints\nKey Vault + Storage"]
+        PE["🔒 Private Endpoints\nKey Vault + Blob"]
     end
 
     KV -- "audit logs" --> LAW
@@ -66,7 +86,9 @@ graph TB
     style rg_stor fill:#2a1a4a,color:#fff
 ```
 
-> ★ Bastion and Firewall are deployed on-demand for demos and destroyed after use to minimize cost.
+> ★ Bastion and Firewall are disabled by default and deployed on demand to keep costs down.
+
+Design decisions and trade-offs are described in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
@@ -74,97 +96,83 @@ graph TB
 
 | Module | Description |
 |--------|-------------|
-| `governance` | 3 Resource Groups with CanNotDelete locks |
-| `policy` | 6 custom Azure Policy definitions: deny public IPs, deny HTTP, require tags, deny old TLS, deny unencrypted storage, audit MFA |
-| `networking` | Hub VNet, 4 subnets (mgmt, bastion, firewall, workload), NSG |
-| `key-vault` | Key Vault with RBAC auth, purge protection, private endpoint, diagnostic logging |
-| `storage-secure` | Storage account enforcing HTTPS, TLS 1.2, private endpoint, diagnostic logging |
-| `rbac` | 2 custom roles: Security Auditor (read-only) and Key Vault Operator |
+| `governance` | 3 Resource Groups, CanNotDelete locks (the networking lock lives in the root module) |
+| `policy` | 6 custom Azure Policy definitions with subscription assignments: 5 Deny, 1 Audit |
+| `networking` | Hub VNet, 3 subnets (mgmt, Bastion, Firewall), NSG |
+| `key-vault` | Key Vault with RBAC authorization, purge protection, deny-by-default network ACL, resource lock |
+| `storage-secure` | Storage account: HTTPS only, TLS 1.2, deny-by-default network rules, blob versioning |
+| `rbac` | 2 custom roles: ASF Security Reader and ASF Security Operator |
 | `managed-identity` | User-assigned managed identity with Key Vault Secrets User role |
-| `private-endpoint` | Private endpoints for Key Vault and Storage — eliminates public network exposure |
-| `conditional-access` | CA001: Require MFA · CA002: Block legacy auth · CA003: Session control for unmanaged devices |
-| `purview` | Microsoft Purview account for data governance and classification |
-| `monitoring` | Log Analytics workspace (westeurope) + diagnostic settings for Key Vault and Storage |
-| `sentinel` | Microsoft Sentinel SIEM + 2 scheduled analytics rules (Key Vault access, Failed sign-ins) |
-| `bastion` | Azure Bastion + jump VM — deploy for demo, destroy after |
-| `firewall` | Azure Firewall Premium + policy + UDR — deploy for demo, destroy after |
+| `private-endpoint` | Private endpoints and private DNS zones for Key Vault and Blob Storage |
+| `conditional-access` | CA001: Require MFA · CA002: Block legacy authentication (both report-only) |
+| `purview` | Microsoft Purview account |
+| `monitoring` | Log Analytics workspace (westeurope) + diagnostic settings for Key Vault and Blob Storage |
+| `sentinel` | Sentinel onboarding + 2 scheduled analytics rules |
+| `bastion` | Azure Bastion + Ubuntu jump VM (on demand) |
+| `firewall` | Azure Firewall Standard + policy + UDR for the mgmt subnet (on demand) |
 
 ---
 
 ## Security Controls
 
 ### Identity & Access
-- MFA enforced via Conditional Access for all users (CA001)
-- Legacy authentication protocols blocked (CA002)
-- **PIM (Privileged Identity Management)** — Key Vault Administrator role configured as eligible (JIT activation only)
-- **Access Reviews** — monthly self-review with auto-remove if no response
+- **Conditional Access** (Terraform, report-only): CA001 requires MFA for all users, CA002 blocks legacy authentication. Report-only is deliberate: review sign-in logs and keep a break-glass account excluded (`excluded_user_id`) before enforcing
 - User-assigned Managed Identity for service-to-service auth (no secrets)
-- Custom RBAC roles following least-privilege principle
-
-### Threat Detection & Identity Protection
-- **Entra ID Protection** — two risk-based Conditional Access policies:
-  - `ASF-SignIn-Risk-Policy` — Medium+ sign-in risk → require MFA
-  - `ASF-User-Risk-Policy` — High user risk → force password change
-- Risk signals from Identity Protection feed directly into Conditional Access
+- Custom RBAC roles scoped to security operations
 
 ### Network Security
-- All resources on private endpoints — no public network exposure
-- Azure Firewall Premium with application and network rules
-- NSG with explicit allow/deny rules
-- Azure Bastion for secure VM access (no public RDP/SSH)
+- Key Vault and Storage reachable over private endpoints; their public endpoints deny by default (trusted Azure services bypass)
+- Azure Firewall Standard: allows HTTPS from the mgmt subnet to `*.microsoft.com`, `*.windowsupdate.com`, `*.ubuntu.com`; everything else is denied by default
+- NSG on the mgmt subnet: SSH from the Bastion subnet only, all other inbound denied
+- Azure Bastion for VM access (the VM has no public IP)
 
 ### Data Protection & Compliance
 - **Sensitivity Labels:** Public, Internal, Confidential, Highly Confidential
-- **Custom SIT:** ASF - Israel ID Number (9-digit regex with keyword matching)
 - **DLP Policies:**
-  - Block sharing of Credit Card numbers (SharePoint, OneDrive, Exchange)
-  - Block external sharing of files with Israel ID SIT
-- **Auto-Labeling:** automatic label application when SIT patterns detected
+  - Block access to content containing credit card numbers (SharePoint, OneDrive, Exchange)
+  - Block external access to SharePoint and OneDrive files containing an Israel National ID (built-in, checksum-validated type)
+- **Auto-Labeling:** 2 policies in simulation mode (`TestWithoutNotifications`)
+- **Custom SIT:** `ASF - Israel ID Number`, an authoring example (9-digit regex + keywords, no checksum)
 - **eDiscovery:** case `ASF-Investigation-2026` with legal hold and content search
-- **Insider Risk Management:**
-  - `ASF-DataTheft-DepartingUsers` — DepartingEmployeeSPV scenario
-  - `ASF-DataLeaks-General` — LeakOfInformation scenario
-- Key Vault with purge protection and soft delete (90 days)
-- Storage enforcing TLS 1.2 and HTTPS-only
-- Microsoft Purview for data governance
+- **Insider Risk Management:** `ASF-DataTheft-DepartingUsers`, `ASF-DataLeaks-General`
+- Key Vault soft delete (90 days) and purge protection
 
 ### Monitoring & Threat Detection
-- Log Analytics workspace (westeurope — required for Defender XDR unified portal)
-- **Microsoft Sentinel** connected to Defender XDR portal with 2 analytics rules:
-  - `ASF-KeyVault-Suspicious-Access` — detects unauthorized Key Vault access (Medium, CredentialAccess)
-  - `ASF-Failed-SignIns` — detects brute force attempts (High, CredentialAccess)
-- Microsoft Defender for Cloud with Secure Score monitoring
-- Data Connectors: Azure Activity, Defender for Cloud, Microsoft Entra ID
-
-### Defender for Cloud Apps
-- Office 365 App Connector configured
-- Conditional Access App Control policy (`ASF-SessionControl-UnmanagedDevices`) routes unmanaged device sessions through Defender for Cloud Apps
-
-**Zero Trust session control flow:**
-```
-Unmanaged device
-    ↓
-User logs into SharePoint / M365
-    ↓
-Entra CA detects unmanaged device → routes session through Defender for Cloud Apps
-    ↓
-Session Policy: block download of Highly Confidential files
-```
+- Log Analytics workspace in westeurope (required for the Defender XDR unified portal)
+- **Microsoft Sentinel** analytics rules:
+  - `ASF-KeyVault-Suspicious-Access`: repeated unauthorized Key Vault calls (Medium, CredentialAccess)
+  - `ASF-Failed-SignIns`: possible brute force (High, CredentialAccess). Needs the Entra ID data connector for `SigninLogs`
 
 ### Governance
-- 6 Azure Policy definitions enforced at subscription level
-- Resource locks (CanNotDelete) on all resource groups
-- Mandatory tagging policy (environment, project, owner)
+- Azure Policy at subscription level: deny public IPs (networking RG exempt), HTTP-only web apps, missing tags, old TLS, storage without HTTPS; audit roles assigned directly to users
+- CanNotDelete locks on resource groups and Key Vault
+- Mandatory tags: `environment`, `project`, `owner`
+
+---
+
+## Portal Configuration
+
+Identity governance and cloud app protection, configured in the Microsoft portals:
+
+| Feature | Configuration |
+|---------|---------------|
+| CA003 | `ASF-SessionControl-UnmanagedDevices`: routes unmanaged device sessions through Defender for Cloud Apps |
+| Defender for Cloud Apps | Office 365 app connector, session policy blocking downloads on unmanaged devices |
+| PIM | Key Vault Administrator as an eligible (just-in-time) role |
+| Access Reviews | Monthly self-review, access removed if there is no response |
+| Identity Protection | `ASF-SignIn-Risk-Policy` (Medium+ risk → MFA), `ASF-User-Risk-Policy` (High risk → password change) |
+| Defender for Cloud | Secure Score monitoring |
+| Sentinel | Defender XDR portal connection; Azure Activity, Defender for Cloud and Entra ID data connectors |
 
 ---
 
 ## Prerequisites
 
 - Azure subscription with Owner role
-- Microsoft 365 E5 license (for Purview, Sentinel, Identity Protection, PIM, Defender for Cloud Apps)
+- Microsoft 365 E5 license (Purview compliance, Identity Protection, PIM, Defender for Cloud Apps)
 - Terraform >= 1.8
 - Azure CLI (`az login`)
-- PowerShell 7+ with ExchangeOnlineManagement module
+- PowerShell 7+ with the ExchangeOnlineManagement module
 
 ---
 
@@ -172,46 +180,44 @@ Session Policy: block download of Highly Confidential files
 
 ```bash
 cd terraform
+cp example.tfvars terraform.tfvars   # fill in your values
 terraform init
+terraform plan
 terraform apply
 ```
 
-### On-demand resources (deploy → demo → destroy)
+### On-demand resources (deploy → demo → remove)
 
 ```bash
-terraform apply -target=module.bastion -target=module.firewall -var="vm_admin_password=<password>"
-terraform destroy -target=module.bastion -target=module.firewall -var="vm_admin_password=<password>"
+export TF_VAR_vm_admin_password='<strong password>'
+
+# deploy
+terraform apply -var="deploy_bastion=true" -var="deploy_firewall=true"
+
+# remove (flags default to false, the networking lock is restored)
+terraform apply
 ```
 
 ---
 
 ## M365 Compliance Scripts
 
-Run in order from an external PowerShell 7 window (not VS Code embedded terminal — WAM auth requires external browser).
+Run from `scripts/powershell` in an external PowerShell 7 window (WAM authentication does not work in the VS Code embedded terminal). Each script connects to Security & Compliance PowerShell itself.
 
-```powershell
-Connect-IPPSSession -UserPrincipalName <AdminUPN>
-```
-
-| Script | What it does |
-|--------|-------------|
-| `New-SensitivityLabels.ps1` | Creates 4 sensitivity labels: Public, Internal, Confidential, Highly Confidential |
-| `New-CustomSITs.ps1` | Creates custom SIT: ASF - Israel ID Number (9-digit regex + keyword matching) |
-| `New-DLPPolicies.ps1` | 2 DLP policies: block credit cards + block Israel ID externally |
-| `New-AutoLabelingPolicies.ps1` | 2 auto-labeling policies in TestWithoutNotifications mode |
-| `New-EDiscoveryCase.ps1` | eDiscovery case + legal hold + content search |
-| `New-InsiderRiskPolicy.ps1` | 2 insider risk policies: DepartingEmployeeSPV + LeakOfInformation |
+| Order | Script | What it does |
+|-------|--------|--------------|
+| 1 | `New-SensitivityLabels.ps1` | Creates 4 sensitivity labels |
+| 2 | `New-CustomSITs.ps1` | Creates the example custom SIT |
+| 3 | `New-DLPPolicies.ps1` | 2 DLP policies: credit cards, external sharing of Israel National ID |
+| 4 | `New-AutoLabelingPolicies.ps1` | 2 auto-labeling policies in simulation mode |
+| 5 | `New-EDiscoveryCase.ps1` | eDiscovery case + legal hold + content search |
+| 6 | `New-InsiderRiskPolicy.ps1` | 2 insider risk policies |
 
 ```powershell
 .\New-SensitivityLabels.ps1 -AdminUPN admin@tenant.onmicrosoft.com
-.\New-CustomSITs.ps1 -AdminUPN admin@tenant.onmicrosoft.com
-.\New-DLPPolicies.ps1 -AdminUPN admin@tenant.onmicrosoft.com
-.\New-AutoLabelingPolicies.ps1 -AdminUPN admin@tenant.onmicrosoft.com
-.\New-EDiscoveryCase.ps1 -AdminUPN admin@tenant.onmicrosoft.com
-.\New-InsiderRiskPolicy.ps1 -AdminUPN admin@tenant.onmicrosoft.com
 ```
 
-> Note: Auto-Labeling requires Unified Audit Log to be enabled. Allow up to 60 minutes after enabling before running the script.
+> Auto-labeling requires the Unified Audit Log. Allow up to 60 minutes after enabling it before running the script.
 
 ---
 
@@ -220,32 +226,27 @@ Connect-IPPSSession -UserPrincipalName <AdminUPN>
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `subscription_id` | Azure Subscription ID | required |
-| `tenant_id` | Azure AD Tenant ID | `""` |
+| `tenant_id` | Entra tenant ID | `""` |
 | `location` | Primary Azure region | `israelcentral` |
 | `monitoring_location` | Region for Log Analytics + Sentinel | `westeurope` |
-| `excluded_user_id` | Object ID excluded from Conditional Access | `""` |
-| `vm_admin_password` | Password for Bastion jump VM (on-demand only) | `null` |
-
-> `monitoring_location` defaults to `westeurope` because Log Analytics workspace must be in a region supported by the Defender XDR unified portal. `israelcentral` is not supported.
-
----
-
-## Tech Stack
-
-- **IaC:** Terraform 1.8 · azurerm ~3.110 · azuread ~2.53
-- **Cloud:** Microsoft Azure (israelcentral) + Microsoft 365 E5
-- **Identity:** Microsoft Entra ID · Conditional Access · PIM · Access Reviews · Identity Protection
-- **Security:** Defender for Cloud · Defender for Cloud Apps · Microsoft Sentinel · Azure Key Vault
-- **Compliance:** Microsoft Purview · DLP · Sensitivity Labels · eDiscovery · Insider Risk
-- **Governance:** Azure Policy · RBAC · Resource Locks
-- **Automation:** PowerShell 7 · ExchangeOnlineManagement · Microsoft Graph SDK
+| `environment` / `project` / `owner` | Tag values | see [variables.tf](terraform/variables.tf) |
+| `excluded_user_id` | Object ID excluded from Conditional Access (break-glass) | `""` |
+| `deploy_bastion` | Deploy Bastion + jump VM | `false` |
+| `deploy_firewall` | Deploy Azure Firewall + UDR | `false` |
+| `vm_admin_password` | Jump VM password, needed with `deploy_bastion` | `null` |
 
 ---
 
-## Certifications Coverage
+## CI
 
-| Domain | Controls Demonstrated |
-|--------|----------------------|
+[GitHub Actions](.github/workflows/terraform-validate.yml) runs on pushes and pull requests to `main`: `terraform fmt -check`, `terraform validate` and a PowerShell syntax check. It does not authenticate to Azure and does not run `plan`.
+
+---
+
+## Certification Coverage
+
+| Exam | Topics demonstrated |
+|------|---------------------|
 | **AZ-500** | Key Vault, NSG, Firewall, Bastion, Defender for Cloud, Sentinel, Managed Identity, RBAC |
 | **SC-300** | Conditional Access, PIM, Access Reviews, Identity Protection, Defender for Cloud Apps |
 | **SC-401** | Sensitivity Labels, DLP, Auto-Labeling, eDiscovery, Insider Risk, Custom SITs |
