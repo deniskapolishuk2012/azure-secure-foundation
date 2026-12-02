@@ -8,6 +8,8 @@ param(
     [string]$AdminUPN
 )
 
+$ErrorActionPreference = 'Stop'
+
 Connect-IPPSSession -UserPrincipalName $AdminUPN
 
 # Policy 1 — Data theft by departing users

@@ -5,10 +5,10 @@ resource "azurerm_storage_account" "this" {
   account_tier             = "Standard"
   account_replication_type = "LRS"
 
-  https_traffic_only_enabled       = true
-  min_tls_version                  = "TLS1_2"
-  allow_nested_items_to_be_public  = false
-  default_to_oauth_authentication  = true
+  https_traffic_only_enabled      = true
+  min_tls_version                 = "TLS1_2"
+  allow_nested_items_to_be_public = false
+  default_to_oauth_authentication = true
 
   blob_properties {
     delete_retention_policy {

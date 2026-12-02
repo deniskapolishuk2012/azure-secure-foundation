@@ -5,8 +5,14 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [string]$AdminUPN
+    [string]$AdminUPN,
+
+    # Start in simulation and review the matches before enforcing with -Mode Enable
+    [ValidateSet('TestWithoutNotifications', 'TestWithNotifications', 'Enable')]
+    [string]$Mode = 'TestWithNotifications'
 )
+
+$ErrorActionPreference = 'Stop'
 
 Connect-IPPSSession -UserPrincipalName $AdminUPN
 
@@ -17,7 +23,7 @@ New-DlpCompliancePolicy `
     -SharePointLocation All `
     -OneDriveLocation All `
     -ExchangeLocation All `
-    -Mode Enable
+    -Mode $Mode
 
 New-DlpComplianceRule `
     -Name "ASF-Block-Credit-Card-Rule" `
@@ -30,22 +36,24 @@ New-DlpComplianceRule `
     -NotifyUser Owner `
     -GenerateAlert $true
 
-# Policy 2 — Block sharing of Highly Confidential labelled files externally
+# Policy 2 — Block external sharing of files containing Israeli national IDs
 New-DlpCompliancePolicy `
-    -Name "ASF-Block-HighlyConfidential-External" `
-    -Comment "Block external sharing of Highly Confidential files - SC-401" `
+    -Name "ASF-Block-IsraelID-External" `
+    -Comment "Block external sharing of files with Israeli national IDs - SC-401" `
     -SharePointLocation All `
     -OneDriveLocation All `
-    -Mode Enable
+    -Mode $Mode
 
 New-DlpComplianceRule `
-    -Name "ASF-Block-HighlyConfidential-Rule" `
-    -Policy "ASF-Block-HighlyConfidential-External" `
+    -Name "ASF-Block-IsraelID-External-Rule" `
+    -Policy "ASF-Block-IsraelID-External" `
     -ContentContainsSensitiveInformation @{
-        Name     = "ASF - Israel ID Number"
+        Name     = "Israel National ID"
         minCount = "1"
     } `
+    -AccessScope NotInOrganization `
     -BlockAccess $true `
+    -BlockAccessScope PerUser `
     -NotifyUser Owner
 
 Write-Host "DLP policies created successfully" -ForegroundColor Green

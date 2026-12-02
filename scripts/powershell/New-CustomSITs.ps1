@@ -1,12 +1,18 @@
 # Sensitive Information Types (SIT) — custom patterns for ASF project
 # Requires: ExchangeOnlineManagement module
 # Run after: New-SensitivityLabels.ps1
+#
+# Authoring example for a keyword-gated regex SIT. It does not validate the ID
+# checksum, so the DLP and auto-labeling scripts use the built-in
+# "Israel National ID" type instead.
 
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
     [string]$AdminUPN
 )
+
+$ErrorActionPreference = 'Stop'
 
 Connect-IPPSSession -UserPrincipalName $AdminUPN
 
@@ -57,7 +63,7 @@ try {
     New-DlpSensitiveInformationTypeRulePackage -FileData $rulePackageBytes
     Write-Host "Custom SITs created successfully" -ForegroundColor Green
 } catch {
-    Write-Host "Error: $_" -ForegroundColor Red
+    Write-Error "Custom SIT creation failed: $_"
 }
 
 Write-Host "`nCustom SITs in tenant:" -ForegroundColor Cyan
