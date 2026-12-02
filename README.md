@@ -239,7 +239,7 @@ Run from `scripts/powershell` in an external PowerShell 7 window (WAM authentica
 
 ## CI
 
-[GitHub Actions](.github/workflows/terraform-validate.yml) runs on pushes and pull requests to `main`: `terraform fmt -check`, `terraform validate` and a PowerShell syntax check, a Gitleaks secret scan and a Checkov IaC scan (report-only). Dependabot proposes provider and action updates. CI does not authenticate to Azure and does not run `plan`.
+[GitHub Actions](.github/workflows/terraform-validate.yml) runs on pushes and pull requests to `main`: `terraform fmt -check`, `terraform validate` and a PowerShell syntax check, a Gitleaks secret scan and a Checkov IaC scan (report-only). CI does not authenticate to Azure and does not run `plan`.
 
 ---
 
